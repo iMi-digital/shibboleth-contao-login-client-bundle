@@ -83,7 +83,8 @@ class Authenticator
         if (is_string($redirectAfterSuccess)) {
             $redirectAfterSuccess = str_replace('?sso_error=1', '', $redirectAfterSuccess);
         }
-        $failurePath = $redirectAfterSuccess . '?sso_error=1';
+        $failurePath = (string) $redirectAfterSuccess;
+        $failurePath .= (str_contains($failurePath, '?') ? '&' : '?').'sso_error=1';
 
         if ($isDebugMode) {
             // Log OAuth user details
@@ -161,7 +162,7 @@ class Authenticator
         if (!$contaoUser->checkIsAccountEnabled() && !$blnAllowContaoLoginIfAccountIsDisabled) {
             $this->dispatchInvalidLoginAttemptEvent(InvalidLoginAttemptEvent::FAILED_CHECK_IS_ACCOUNT_ENABLED, $contaoScope, $authUser, $contaoUser);
 
-            throw new RedirectResponseException($oAuth2Client->getFailurePath());
+            throw new RedirectResponseException($failurePath);
         }
 
         // The flash bag should actually be empty. Let's clear it to be on the safe side.

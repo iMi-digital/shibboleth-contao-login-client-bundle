@@ -21,6 +21,7 @@ use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\Environment;
 use Contao\System;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 #[AsHook('parseBackendTemplate')]
 class ParseBackendTemplateListener
@@ -28,6 +29,7 @@ class ParseBackendTemplateListener
     public function __construct(
         private readonly RequestStack $requestStack,
         private readonly ContaoFramework $framework,
+        private readonly UrlGeneratorInterface $router,
     ) {
     }
 
@@ -54,24 +56,26 @@ class ParseBackendTemplateListener
 
             $template = new BackendTemplate('mod_shibboleth_backend_login');
 
-            // Get request token (disabled by default)
-            $template->rt = '';
-            $template->enableCsrfTokenCheck = false;
-
-            $template->targetPath = '';
+            $targetPath = '';
 
             if (preg_match('/name="_target_path"\s+value=\"([^\']*?)\"/', $strContent, $matches)) {
-                $template->targetPath = $matches[1];
+                $decodedTargetPath = base64_decode($matches[1], true);
+
+                if (false !== $decodedTargetPath) {
+                    $targetPath = $decodedTargetPath;
+                }
             }
 
-            $failurePath = $environmentAdapter->get('url').'/contao';
-            $template->failurePath = base64_encode($failurePath);
-
-            $template->alwaysUseTargetPath = '';
-
-            if (preg_match('/name="_always_use_target_path"\s+value=\"([^\']*?)\"/', $strContent, $matches)) {
-                $template->alwaysUseTargetPath = (string) $matches[1];
+            if ('' === $targetPath) {
+                $targetPath = $environmentAdapter->get('url').'/contao';
             }
+
+            $template->targetPath = $targetPath;
+            $template->shibbolethLoginUrl = $this->router->generate(
+                'shibboleth_sso_login_backend',
+                ['redirectAfterSuccess' => $targetPath],
+                UrlGeneratorInterface::ABSOLUTE_URL,
+            );
 
             // Check for error messages
             $flashBagKey = $systemAdapter->getContainer()->getParameter('shibboleth_auth_client.session.flash_bag_key');
